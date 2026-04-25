@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Voxel Studio ERP | Final Edition</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --primary: #FF9800; --sidebar: #ffffff; --bg: #f5f5f7;
+            --text: #1d1d1f; --border: #d2d2d7; --danger: #ff3b30; --success: #34c759;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, sans-serif; }
+        body { background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; }
+
+        /* Login */
+        #login-screen { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; z-index: 9999; }
+        .login-card { background: #fff; padding: 40px; border-radius: 30px; box-shadow: 0 20px 60px rgba(0,0,0,0.1); text-align: center; width: 360px; }
+
+        /* App */
+        #app { display: none; height: 100vh; }
+        .sidebar { width: 280px; background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 25px 0; }
+        .brand { font-size: 24px; font-weight: 800; padding: 0 25px 25px; border-bottom: 1px solid var(--border); color: var(--primary); margin-bottom: 10px; }
+        .nav-item { padding: 14px 25px; cursor: pointer; display: flex; align-items: center; gap: 15px; color: #86868b; transition: 0.2s; font-weight: 600; }
+        .nav-item:hover, .nav-item.active { background: #f2f2f7; color: var(--primary); border-right: 5px solid var(--primary); }
+
+        .main-content { flex: 1; padding: 40px; overflow-y: auto; }
+        .section { display: none; animation: fadeIn 0.3s ease; }
+        .section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* Dashboard & UI */
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .card { background: #fff; padding: 25px; border-radius: 20px; border: 1px solid var(--border); }
+        .card h3 { font-size: 12px; color: #86868b; text-transform: uppercase; margin-bottom: 8px; }
+        .card .val { font-size: 26px; font-weight: 800; }
+        .card.profit-neg { border-left: 10px solid var(--danger); background: #fff1f0; }
+        .card.profit-pos { border-left: 10px solid var(--success); }
+
+        .form-box { background: #fff; padding: 25px; border-radius: 20px; border: 1px solid var(--border); margin-bottom: 25px; }
+        input, select, textarea { width: 100%; padding: 12px; margin-top: 8px; border-radius: 12px; border: 1px solid var(--border); background: #f9f9fb; }
+        .btn { background: #000; color: #fff; border: none; padding: 12px 20px; border-radius: 10px; cursor: pointer; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; }
+        .btn-success { background: var(--primary); }
+
+        table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 15px; overflow: hidden; border: 1px solid var(--border); }
+        th { background: #f9f9fb; padding: 15px; text-align: left; font-size: 12px; color: #86868b; }
+        td { padding: 15px; border-top: 1px solid var(--border); font-size: 14px; }
+
+        /* PDF FATURA - CORPORATE DESIGN */
+        #pdf-template { display: none; background: white; padding: 40px; color: black; width: 800px; }
+        .pdf-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 30px; }
+        .pdf-logo-text { color: #FF9800; font-size: 32px; font-weight: 900; }
+        .pdf-fatura-label { text-align: right; }
+        .pdf-fatura-label h1 { font-size: 36px; margin-bottom: 5px; }
+        .pdf-client-box { background: #f4f4f4; padding: 20px; border-radius: 10px; width: 300px; margin-bottom: 30px; border-left: 5px solid #FF9800; }
+        .pdf-table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
+        .pdf-table th { background: #FF9800; color: white; padding: 12px; text-align: left; }
+        .pdf-table td { padding: 12px; border-bottom: 1px solid #eee; }
+        .pdf-footer { display: flex; justify-content: space-between; align-items: flex-end; }
+        .pdf-kase { border: 4px double #d70015; color: #d70015; width: 300px; padding: 15px; border-radius: 15px; font-weight: 700; transform: rotate(-2deg); font-size: 12px; }
+        .pdf-totals { width: 250px; text-align: right; }
+        .pdf-totals div { padding: 8px 0; border-bottom: 1px solid #eee; }
+    </style>
+</head>
+<body>
+
+    <div id="login-screen">
+        <div class="login-card">
+            <h1>Voxel Studio</h1>
+            <input type="password" id="pInp" placeholder="Şifre" style="text-align: center; letter-spacing: 5px;">
+            <button class="btn" style="width: 100%; margin-top: 20px; justify-content: center;" onclick="doLogin()">Giriş Yap</button>
+        </div>
+    </div>
+
+    <div id="app">
+        <div class="sidebar">
+            <div class="brand">Voxel <span>Studio</span></div>
+            <div class="nav-item active" onclick="go('dash')"><i class="fas fa-home"></i> Dashboard</div>
+            <div class="nav-item" onclick="go('fat')"><i class="fas fa-file-invoice"></i> Satış & Fatura</div>
+            <div class="nav-item" onclick="go('gider')"><i class="fas fa-money-bill-wave"></i> Giderler</div>
+            <div class="nav-item" onclick="go('cari')"><i class="fas fa-users"></i> Cari Hesaplar</div>
+            <div class="nav-item" onclick="go('saha')"><i class="fas fa-store"></i> Saha Takibi</div>
+            <div class="nav-item" onclick="go('notlar')"><i class="fas fa-sticky-note"></i> Notlar</div>
+            <div style="margin-top: auto; padding: 20px;"><button class="btn" style="background:var(--danger); width:100%" onclick="location.reload()">Çıkış</button></div>
+        </div>
+
+        <div class="main-content">
+            <div id="dash" class="section active">
+                <h1 style="margin-bottom:20px;">Hoş Geldiniz, Duran Bey</h1>
+                <div class="grid">
+                    <div class="card"><h3>Toplam Ciro</h3><div class="val" id="dCiro">0 ₺</div></div>
+                    <div class="card"><h3>Toplam Gider</h3><div class="val" id="dGider">0 ₺</div></div>
+                    <div id="karCard" class="card"><h3>Net Kâr</h3><div class="val" id="dKar">0 ₺</div></div>
+                </div>
+            </div>
+
+            <div id="fat" class="section">
+                <h1>Fatura Kes</h1>
+                <div class="form-box">
+                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:15px;">
+                        <input type="text" id="fM" placeholder="Müşteri Adı">
+                        <input type="text" id="fU" placeholder="Ürün/Hizmet">
+                        <input type="number" id="fT" placeholder="Tutar (₺)">
+                        <select id="fK"><option value="20">%20 KDV</option><option value="0">%0 Muaf</option></select>
+                    </div>
+                    <button class="btn btn-success" style="margin-top:15px; width:100%" onclick="saveFat()">Kaydet</button>
+                </div>
+                <table id="fTable"><thead><tr><th>No</th><th>Tarih</th><th>Müşteri</th><th>Toplam</th><th>İşlem</th></tr></thead><tbody></tbody></table>
+            </div>
+
+            <div id="gider" class="section">
+                <h1>Gider İşle</h1>
+                <div class="form-box">
+                    <input type="text" id="gA" placeholder="Gider Açıklaması">
+                    <input type="number" id="gT" placeholder="Tutar">
+                    <button class="btn" style="margin-top:10px; width:100%" onclick="saveGider()">Gideri Kaydet</button>
+                </div>
+                <table id="gList"><thead><tr><th>Tarih</th><th>Açıklama</th><th>Tutar</th></tr></thead><tbody></tbody></table>
+            </div>
+
+            <div id="cari" class="section">
+                <h1>Cari Hesaplar</h1>
+                <div class="form-box">
+                    <input type="text" id="cA" placeholder="İsim">
+                    <input type="number" id="cT" placeholder="Tutar">
+                    <select id="cTp"><option value="alacak">Alacak</option><option value="borc">Borç</option></select>
+                    <button class="btn" style="margin-top:10px; width:100%" onclick="saveCari()">Kaydet</button>
+                </div>
+                <table id="cList"><thead><tr><th>İsim</th><th>Durum</th><th>Tutar</th></tr></thead><tbody></tbody></table>
+            </div>
+
+            <div id="saha" class="section">
+                <h1>Saha Dağıtım</h1>
+                <div class="form-box">
+                    <input type="text" id="sD" placeholder="Dükkan">
+                    <input type="number" id="sAd" placeholder="Adet">
+                    <button class="btn" style="margin-top:10px; width:100%" onclick="saveSaha()">Ekle</button>
+                </div>
+                <div id="sGrid" class="grid"></div>
+            </div>
+
+            <div id="notlar" class="section">
+                <h1>Hızlı Notlar</h1>
+                <textarea id="nInp" rows="4" placeholder="Notunu yaz..."></textarea>
+                <button class="btn" style="margin-top:10px;" onclick="saveNot()">Kaydet</button>
+                <div id="nList" style="margin-top:20px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="pdf-template">
+        <div class="pdf-header">
+            <div>
+                <div class="pdf-logo-text">VOXEL STUDIO</div>
+                <p style="font-size: 14px; margin-top:5px;">Konya / Bozkır 3D Tasarım Merkezi</p>
+            </div>
+            <div class="pdf-fatura-label">
+                <h1>FATURA</h1>
+                <p><strong>SERİ:</strong> A | <strong>NO:</strong> #<span id="pNo"></span></p>
+                <p><strong>TARİH:</strong> <span id="pTar"></span></p>
+            </div>
+        </div>
+
+        <div class="pdf-client-box">
+            <p style="font-size: 12px; color: #666; margin-bottom:5px;">SAYIN:</p>
+            <h2 id="pMus"></h2>
+            <p style="font-size: 12px; margin-top:5px;">Müşteri Bilgisi: Cari Kayıt</p>
+        </div>
+
+        <table class="pdf-table">
+            <thead>
+                <tr>
+                    <th>ADET</th>
+                    <th>AÇIKLAMA / ÜRÜN</th>
+                    <th style="text-align:right;">BİRİM FİYAT</th>
+                    <th style="text-align:right;">TOPLAM (KDV DAHİL)</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>1</td>
+                    <td id="pUru"></td>
+                    <td style="text-align:right;" id="pHar"></td>
+                    <td style="text-align:right; font-weight:bold;" id="pTop"></td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="pdf-footer">
+            <div class="pdf-kase">
+                <div style="font-size: 18px; border-bottom: 2px solid #d70015; margin-bottom:5px;">VOXEL STUDIO</div>
+                <div style="font-size: 14px; margin-bottom:5px;">Duran BOZALP</div>
+                Mail: voxel.studio@outlook.com.tr<br>
+                Instagram/TikTok: voxelstudio.tr<br>
+                Tel: 0551 150 51 55
+            </div>
+            <div class="pdf-totals">
+                <div>Ara Toplam: <span id="pAra"></span></div>
+                <div>KDV: <span id="pKdvVal"></span></div>
+                <div style="background:#FF9800; color:white; padding:10px; font-weight:bold; font-size:18px; margin-top:10px;">
+                    GENEL TOPLAM: <span id="pGen"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let db = {
+            fat: JSON.parse(localStorage.getItem('f_fat')) || [],
+            gider: JSON.parse(localStorage.getItem('f_gid')) || [],
+            cari: JSON.parse(localStorage.getItem('f_car')) || [],
+            saha: JSON.parse(localStorage.getItem('f_sah')) || [],
+            notlar: JSON.parse(localStorage.getItem('f_not')) || []
+        };
+
+        function doLogin() {
+            if(document.getElementById('pInp').value === "2614") {
+                document.getElementById('login-screen').style.display = "none";
+                document.getElementById('app').style.display = "flex";
+                render();
+            } else { alert("Şifre Hatalı!"); }
+        }
+
+        function go(id) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            event.currentTarget.classList.add('active');
+        }
+
+        function saveFat() {
+            const m = document.getElementById('fM').value, u = document.getElementById('fU').value, t = parseFloat(document.getElementById('fT').value), k = parseFloat(document.getElementById('fK').value);
+            if(!m || isNaN(t)) return alert("Eksik!");
+            const no = Math.floor(100000 + Math.random() * 900000);
+            db.fat.push({ id: no, tar: new Date().toLocaleDateString(), m, u, t, top: t + (t*k/100) });
+            sync();
+        }
+
+        function saveGider() {
+            const a = document.getElementById('gA').value, t = parseFloat(document.getElementById('gT').value);
+            if(!a || isNaN(t)) return;
+            db.gider.push({ tar: new Date().toLocaleDateString(), a, t });
+            sync();
+        }
+
+        function saveCari() {
+            const a = document.getElementById('cA').value, t = parseFloat(document.getElementById('cT').value), tp = document.getElementById('cTp').value;
+            db.cari.push({ a, t, tp });
+            sync();
+        }
+
+        function saveSaha() {
+            const d = document.getElementById('sD').value, ad = document.getElementById('sAd').value;
+            db.saha.push({ d, ad });
+            sync();
+        }
+
+        function saveNot() {
+            const t = document.getElementById('nInp').value;
+            if(!t) return;
+            db.notlar.push({ t });
+            document.getElementById('nInp').value = "";
+            sync();
+        }
+
+        function sync() {
+            Object.keys(db).forEach(k => localStorage.setItem('f_'+k, JSON.stringify(db[k])));
+            render();
+        }
+
+        function downloadPDF(no) {
+            const f = db.fat.find(x => x.id === no);
+            document.getElementById('pNo').innerText = f.id;
+            document.getElementById('pTar').innerText = f.tar;
+            document.getElementById('pMus').innerText = f.m;
+            document.getElementById('pUru').innerText = f.u;
+            document.getElementById('pHar').innerText = f.t.toFixed(2) + " ₺";
+            document.getElementById('pAra').innerText = f.t.toFixed(2) + " ₺";
+            document.getElementById('pKdvVal').innerText = (f.top - f.t).toFixed(2) + " ₺";
+            document.getElementById('pTop').innerText = f.top.toFixed(2) + " ₺";
+            document.getElementById('pGen').innerText = f.top.toFixed(2) + " ₺";
+
+            const el = document.getElementById('pdf-template');
+            el.style.display = "block";
+            html2pdf().from(el).set({ margin: 0, filename: 'Fatura_'+f.m+'.pdf' }).save().then(()=> el.style.display="none");
+        }
+
+        function render() {
+            const ciro = db.fat.reduce((a,b)=>a+b.top, 0), gider = db.gider.reduce((a,b)=>a+b.t, 0), kar = ciro - gider;
+            document.getElementById('dCiro').innerText = ciro.toFixed(2) + " ₺";
+            document.getElementById('dGider').innerText = gider.toFixed(2) + " ₺";
+            document.getElementById('dKar').innerText = kar.toFixed(2) + " ₺";
+            document.getElementById('karCard').className = kar < 0 ? "card profit-neg" : "card profit-pos";
+
+            document.querySelector('#fTable tbody').innerHTML = db.fat.slice().reverse().map(x => `<tr><td>#${x.id}</td><td>${x.tar}</td><td>${x.m}</td><td>${x.top.toFixed(2)} ₺</td><td><button class="btn" onclick="downloadPDF(${x.id})">PDF</button></td></tr>`).join('');
+            document.querySelector('#gList tbody').innerHTML = db.gider.slice().reverse().map(x => `<tr><td>${x.tar}</td><td>${x.a}</td><td>${x.t.toFixed(2)} ₺</td></tr>`).join('');
+            document.getElementById('cList').querySelector('tbody').innerHTML = db.cari.map(x => `<tr><td>${x.a}</td><td>${x.tp}</td><td>${x.t} ₺</td></tr>`).join('');
+            document.getElementById('sGrid').innerHTML = db.saha.map(x => `<div class="card"><h3>${x.d}</h3><div class="val">${x.ad} Adet</div></div>`).join('');
+            document.getElementById('nList').innerHTML = db.notlar.slice().reverse().map(x => `<div class="card" style="margin-bottom:10px;">${x.t}</div>`).join('');
+        }
+    </script>
+</body>
+</html>
